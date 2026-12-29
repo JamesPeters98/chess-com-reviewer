@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef } from 'react'
-import { BarChart3, BookOpen, Clock3, List, RotateCcw, Route } from 'lucide-react'
+import { BarChart3, BookOpen, Clock3, Lightbulb, List, Maximize2, Minimize2, RotateCcw, Route } from 'lucide-react'
 import type { Move } from 'chess.js'
 import { Badge } from './Badge.tsx'
 import type { Score } from './engine.ts'
@@ -76,13 +76,25 @@ export function Feedback({ state, retry, line }: { state: Current; retry: () => 
   </div>
 }
 
-export function Moves({ game, grades, index, jump }: Current) {
+function useFollowMove(index: number) {
   const list = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     const box = list.current!
     const active = box.querySelector<HTMLElement>('[aria-current="step"]')
-    box.scrollTop = active ? active.offsetTop - (box.clientHeight - active.offsetHeight) / 2 : 0
+    const centre = () => {
+      box.scrollTop = active ? active.offsetTop - (box.clientHeight - active.offsetHeight) / 2 : 0
+      box.scrollLeft = active ? active.offsetLeft - (box.clientWidth - active.offsetWidth) / 2 : 0
+    }
+    centre()
+    const observer = new ResizeObserver(centre)
+    observer.observe(box)
+    return () => observer.disconnect()
   }, [index])
+  return list
+}
+
+export function Moves({ game, grades, index, jump }: Current) {
+  const list = useFollowMove(index)
   const rows: { num: number; w?: number; b?: number }[] = []
   for (const [i, move] of game.moves.entries()) {
     if (!i || move.color === 'w') rows.push({ num: numberOf(move) })
@@ -126,8 +138,34 @@ export function Tabs({ summary, setSummary }: { summary: boolean; setSummary: (v
   </div>
 }
 
+const phoneTabs = { Coach: Lightbulb, Moves: List, Summary: BarChart3 }
+export type PhoneTab = keyof typeof phoneTabs
+
+export function PhoneTabs({ tab, expanded, index, game, progress, onExpand, onSelect }: {
+  index: number
+  game: Game
+  progress?: number
+  tab: PhoneTab
+  expanded: boolean
+  onExpand: () => void
+  onSelect: (tab: PhoneTab) => void
+}) {
+  return <div className="tabs phone-tabs" role="group" aria-label="Review panels">
+    {(Object.keys(phoneTabs) as PhoneTab[]).map(name => {
+      const Icon = phoneTabs[name]
+      return <button key={name} aria-pressed={tab === name} onClick={() => onSelect(name)}><Icon />{name}</button>
+    })}
+    {tab === 'Coach' ? <span className="move-count">
+      {progress !== undefined ? progress + '%' : (index ? numberOf(game.moves[index - 1]) : 0) + ' / ' + numberOf(game.moves[game.moves.length - 1])}
+    </span> : <button aria-label={expanded ? 'Show board' : 'Expand panel'} aria-expanded={expanded} onClick={onExpand}>
+      {expanded ? <Minimize2 /> : <Maximize2 />}
+    </button>}
+  </div>
+}
+
 export function Line({ moves, step, setStep }: { moves: Move[]; step: number; setStep: (step: number) => void }) {
-  return <div className="line">{moves.map((m, i) => <button key={i} onClick={() => setStep(i + 1)} aria-current={step === i + 1 ? 'step' : undefined}>
+  const line = useFollowMove(step)
+  return <div className="line" ref={line}>{moves.map((m, i) => <button key={i} onClick={() => setStep(i + 1)} aria-current={step === i + 1 ? 'step' : undefined}>
     {m.color === 'w' || i === 0 ? notation(m) : m.san}
   </button>)}</div>
 }

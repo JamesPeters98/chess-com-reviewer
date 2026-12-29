@@ -5,6 +5,7 @@ A mobile-first chess reviewer that analyses games on your device. Import a compl
 ## Review a game
 
 - Use the playback controls, tap a move, or scrub the evaluation graph. Arrow keys and the space bar work with a keyboard.
+- On a phone, switch between **Coach**, **Moves** and **Summary** below the board. Expand **Moves** or **Summary** to use the full screen. Selecting a move brings the board and coaching back.
 - **Best move** or **Show line** displays Stockfish’s continuation. **Retry** returns to the preceding position so you can play the move yourself. Tap the starting square and destination or drag the piece.
 - Choose **Summary** to see accuracy for each side. Tap a count to cycle through moves in that category.
 - Play moves directly on the board to explore a variation. The original PGN stays unchanged.
