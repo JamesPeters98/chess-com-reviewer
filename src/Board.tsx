@@ -19,6 +19,7 @@ type BoardProps = {
   fen: string
   index: number
   score?: Score
+  unavailable?: boolean
   last?: Move
   quality?: Quality
   arrow?: Move
@@ -110,13 +111,15 @@ function Ground({ fen, orientation, last, arrow, onMove, settings, quality }: Bo
 
 export function Board(props: BoardProps) {
   const { score, orientation, game, index } = props
-  const pct = chances(score?.cp ?? 0)
+  const status = score ? scoreText(score) : props.unavailable ? 'unavailable' : 'pending'
   return <section className={'board-column ' + props.settings.theme} aria-label="Board">
     <PlayerRow color={orientation === 'w' ? 'b' : 'w'} game={game} index={index} />
     <div className="board-row">
-      <div className={'bar ' + colour[orientation]} aria-label={'Evaluation ' + (score ? scoreText(score) : 'pending')}>
-        <span style={{ height: pct + '%' }} />
-        {score && <b className={score.cp >= 0 ? 'favours-white' : 'favours-black'}>{scoreText(score).replace(/^[−+]/, '')}</b>}
+      <div className={'bar ' + colour[orientation]} role="img" aria-label={'Evaluation ' + status}>
+        {score ? <>
+          <span style={{ height: chances(score.cp) + '%' }} />
+          <b className={score.cp >= 0 ? 'favours-white' : 'favours-black'}>{scoreText(score).replace(/^[−+]/, '')}</b>
+        </> : <b className="unknown">{props.unavailable ? '–' : '…'}</b>}
       </div>
       <Ground {...props} />
     </div>

@@ -1,4 +1,5 @@
-import { type Game } from './game.ts'
+import { Chess, type Move } from 'chess.js'
+import type { Game } from './game.ts'
 
 export type Score = { cp: number; mate?: number; pv: string[] }
 export type Search = { send: (command: string) => void; receive: (line: string) => void }
@@ -12,47 +13,73 @@ export function readScore(line: string, sign: number): Score | undefined {
   return match[1] === 'mate' ? { cp: Math.sign(value) * 10000, mate: value, pv } : { cp: value, pv }
 }
 
-export function review(game: Game, depth: number, engine: Search, update: (scores: Score[]) => void, error: () => void) {
-  const scores: Score[] = []
-  const moves = game.moves
+// Preserve the path to the position so Stockfish can recognise repetitions.
+export function searchPosition(moves: Move[], ply: number) {
+  const history = moves.slice(0, ply).map(m => m.lan).join(' ')
+  const command = 'position fen ' + moves[0].before + (history ? ' moves ' + history : '')
+  const whiteToMove = ply ? moves[ply - 1].color === 'b' : moves[0].color === 'w'
+  return { command, sign: whiteToMove ? 1 : -1 }
+}
+
+type Position = ReturnType<typeof searchPosition>
+type Query = (position: Position, result: (score: Score) => void) => void
+
+// The full review and individual variations use the same UCI handshake and score handling.
+function connect(engine: Search, depth: number, ready: (query: Query) => void, error: () => void) {
   let last: Score | undefined
-  let sign = moves[0].color === 'w' ? 1 : -1
-  let history = ''
-  function next() {
-    const index = scores.length
-    if (index === moves.length && (game.drawn || moves[index - 1].san.endsWith('#'))) {
-      scores.push(game.drawn ? { cp: 0, pv: [] } : { cp: -sign * 10000, mate: 0, pv: [] })
-      update([...scores])
-      return
-    }
+  let sign: number
+  let result: (score: Score) => void
+  const query: Query = (position, onScore) => {
     last = undefined
-    // Keep the full move sequence so Stockfish can detect repetitions.
-    engine.send('position fen ' + moves[0].before + (history ? ' moves' + history : ''))
+    sign = position.sign
+    result = onScore
+    engine.send(position.command)
     engine.send('go depth ' + depth)
   }
   engine.receive = line => {
     if (line === 'uciok') engine.send('isready')
-    if (line === 'readyok') next()
+    if (line === 'readyok') ready(query)
     if (line.startsWith('info depth ')) last = readScore(line, sign) ?? last
     if (line.startsWith('bestmove ')) {
-      if (!last || !last.pv[0]) return error()
-      scores.push(last)
-      update([...scores])
-      if (scores.length <= moves.length) {
-        history += ' ' + moves[scores.length - 1].lan
-        sign *= -1
-        next()
-      }
+      if (!last?.pv[0]) return error()
+      result(last)
     }
   }
   engine.send('uci')
 }
 
-export function analyse(game: Game, depth: number, update: (scores: Score[]) => void, error: () => void) {
+function terminalScore(move: Move, drawn: boolean): Score | undefined {
+  if (move.san.endsWith('#')) return { cp: move.color === 'w' ? 10000 : -10000, mate: 0, pv: [] }
+  if (drawn) return { cp: 0, pv: [] }
+}
+
+export function review(game: Game, depth: number, engine: Search, update: (scores: Score[]) => void, error: () => void) {
+  const scores: Score[] = []
+  const moves = game.moves
+  const final = terminalScore(moves[moves.length - 1], game.drawn)
+  connect(engine, depth, query => {
+    function next() {
+      if (scores.length === moves.length && final) {
+        update([...scores, final])
+        return
+      }
+      query(searchPosition(moves, scores.length), score => {
+        scores.push(score)
+        update([...scores])
+        if (scores.length <= moves.length) next()
+      })
+    }
+    next()
+  }, error)
+}
+
+function startWorker(error: () => void, start: (search: Search, stop: () => void, fail: () => void) => void) {
   const worker = new Worker('/engine/stockfish-19-lite-single.js')
   let timer: number
   function stop() {
     window.clearTimeout(timer)
+    worker.onmessage = null
+    worker.onerror = null
     worker.terminate()
   }
   function fail() {
@@ -69,9 +96,36 @@ export function analyse(game: Game, depth: number, update: (scores: Score[]) => 
   }
   worker.onmessage = event => search.receive(event.data)
   worker.onerror = fail
-  review(game, depth, search, scores => {
-    update(scores)
-    if (scores.length > game.moves.length) stop()
-  }, fail)
+  start(search, stop, fail)
   return stop
+}
+
+export function analyse(game: Game, depth: number, update: (scores: Score[]) => void, error: () => void) {
+  return startWorker(error, (search, stop, fail) => {
+    review(game, depth, search, scores => {
+      update(scores)
+      if (scores.length > game.moves.length) stop()
+    }, fail)
+  })
+}
+
+export function variationPosition(moves: Move[]) {
+  const last = moves[moves.length - 1]
+  const board = new Chess(last.after)
+  // A FEN has no repetition count. Compare the position fields without the move counters.
+  const key = last.after.split(' ').slice(0, 4).join(' ') + ' '
+  const repeated = moves.filter(m => m.before.startsWith(key)).length >= 2
+  const terminal = terminalScore(last, repeated || board.isDraw())
+  return { ...searchPosition(moves, moves.length), terminal }
+}
+
+export function analysePosition(position: Position, depth: number, update: (score: Score) => void, error: () => void) {
+  return startWorker(error, (search, stop, fail) => {
+    connect(search, depth, query => {
+      query(position, score => {
+        stop()
+        update(score)
+      })
+    }, fail)
+  })
 }

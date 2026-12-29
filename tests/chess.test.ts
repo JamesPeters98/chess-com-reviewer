@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { parseGame, makeLine, numberOf, position, sample, timeControl } from '../src/game.ts'
 import { grade, accuracy, explain, chances } from '../src/scoring.ts'
-import { readScore, type Score } from '../src/engine.ts'
+import { readScore, variationPosition, type Score } from '../src/engine.ts'
 
 const scores: Score[] = JSON.parse(readFileSync('src/sample.json', 'utf8'))
 const game = parseGame(sample, JSON.parse(readFileSync('public/openings.json', 'utf8')))
@@ -41,4 +41,29 @@ test('custom start, Black to move and nonstandard move number', () => {
 })
 test('reject missing or corrupt input', () => {
   for (const pgn of ['', '1. a7', 'No game', '*']) assert.throws(() => parseGame(pgn))
+})
+
+test('variation searches include only the path to the selected move, with the correct sign', () => {
+  const moves = parseGame('1. Nf3 d5 2. e3').moves
+  const line = moves.slice(0, 2).concat(makeLine(moves[1].after, ['d2d4']))
+  assert.equal(variationPosition(line).command, 'position fen ' + moves[0].before + ' moves g1f3 d7d5 d2d4')
+  assert.equal(variationPosition(line).sign, -1)
+  assert.equal(variationPosition(line.slice(0, 2)).sign, 1)
+  assert.equal(variationPosition(line).terminal, undefined)
+})
+
+test('variation draws and checkmates are scored without a search', () => {
+  const repetition = parseGame('1. Nf3 Nf6 2. Ng1 Ng8 3. Nf3 Nf6 4. Ng1 Ng8').moves
+  assert.equal(variationPosition(repetition.slice(0, 4)).terminal, undefined)
+  assert.deepEqual(variationPosition(repetition).terminal, { cp: 0, pv: [] })
+  assert.deepEqual(variationPosition(parseGame('1. f3 e5 2. g4 Qh4#').moves).terminal,
+    { cp: -10000, mate: 0, pv: [] })
+})
+
+test('a capture common to both lines is not described as caused by the original move', () => {
+  const example = parseGame('1. e4 d5 2. Nf3')
+  const text = explain(example, 3, { quality: 'Mistake', loss: 11, accuracy: 60 },
+    { cp: 60, pv: ['b1c3'] }, { cp: -80, pv: ['d5e4'] })
+  assert.match(text, /after either move/)
+  assert.match(text, /Nc3 to Nf3/)
 })

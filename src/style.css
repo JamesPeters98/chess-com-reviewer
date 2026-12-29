@@ -119,6 +119,7 @@ nav button[aria-current]::after, .tabs button[aria-pressed=true]::after { conten
 .bar.white { justify-content: end; }
 .bar span { background: #f0f1ef; transition: height .25s; }
 .bar b { position: absolute; left: 0; right: 0; text-align: center; font: 700 11px/1 Inter,sans-serif; letter-spacing: -.35px; }
+.bar .unknown { inset: 0; display: grid; place-items: center; background: repeating-linear-gradient(135deg, #2b3034 0 6px, #34393d 6px 12px); }
 .favours-white { color: #1b1d1f; }
 .white .favours-white, .black .favours-black { bottom: 8px; }
 .white .favours-black, .black .favours-white { top: 8px; }
@@ -163,7 +164,9 @@ nav button[aria-current]::after, .tabs button[aria-pressed=true]::after { conten
 .actions button, .line button { height: 35px; font-size: 13px; font-weight: 600; border-radius: 7px; padding: 0 13px; background: #363d42; }
 .actions button:first-child { color: var(--accent); background: #394b36; }
 .actions svg { width: 15px; height: 15px; }
-.close-study { margin-left: auto; width: 29px; height: 29px; border-radius: 6px; }
+.score-status { margin-left: auto; color: var(--muted); font-size: 13px; }
+button.score-status { color: var(--accent); }
+.close-study { width: 29px; height: 29px; border-radius: 6px; }
 .line { display: flex; flex-wrap: wrap; margin: 10px 0; gap: 4px; max-height: 90px; overflow: auto; }
 .line button { height: 31px; padding: 0 7px; }
 .progress { padding: 0 var(--pad) 12px; display: flex; gap: 12px; align-items: center; color: #d7e4d6; font-size: 12px; }

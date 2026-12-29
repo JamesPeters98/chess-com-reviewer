@@ -67,8 +67,13 @@ export function explain(game: Game, index: number, grade: Grade, before: Score, 
     const alternative = `${best.san} was stronger.`
     if (after.mate && after.mate * (move.color === 'w' ? 1 : -1) < 0)
       return `${alternative} Now ${opponent} can force mate in ${Math.abs(after.mate)}, starting with ${reply?.san}.`
-    if (reply?.captured)
-      return `${alternative} This allows ${opponent} to take ${captureName(reply.captured)} with ${reply.san}.`
+    if (reply?.captured) {
+      const alsoPossible = new Chess(best.after).moves({ square: reply.from, verbose: true })
+        .some(m => m.lan === reply.lan && m.captured === reply.captured)
+      if (alsoPossible)
+        return `${opponent} can take ${captureName(reply.captured)} on ${reply.to} after either move. Stockfish prefers ${best.san} to ${move.san}.`
+      return `After ${move.san}, ${opponent} can take ${captureName(reply.captured)} with ${reply.san}. ${alternative}`
+    }
     if (best.captured) return `${best.san} would have taken ${captureName(best.captured)} on ${best.to}. Try that line instead.`
     if (reply) return `${alternative} After ${reply.san}, the evaluation shifts from ${scoreText(before)} to ${scoreText(after)}.`
   }

@@ -2,8 +2,9 @@ import { useEffect, useMemo, useState } from 'react'
 import { ArrowDownUp, ChevronFirst, ChevronLast, ChevronLeft, ChevronRight, Download, Lightbulb, Pause, Play, Undo2, X } from 'lucide-react'
 import type { Color, Move } from 'chess.js'
 import { Board } from './Board.tsx'
-import { Feedback, GameHeading, Graph, Line, Moves, Summary, Tabs } from './Panel.tsx'
+import { Feedback, GameHeading, Graph, Line, Moves, ScoreChip, Summary, Tabs } from './Panel.tsx'
 import { analyse, type Score } from './engine.ts'
+import { useVariationScore } from './useVariationScore.ts'
 import { accuracy, grade, sideName } from './scoring.ts'
 import { makeLine, notation, position, type Game } from './game.ts'
 import type { Saved, Settings } from './library.ts'
@@ -116,6 +117,10 @@ export function Review({ game, settings, saved, orientation: initial, paused, on
   const base = study?.base ?? index
   const last = study?.step ? study.moves[study.step - 1] : game.moves[base - 1]
   const fen = last?.after ?? position(game, 0)
+  const matchesGame = !study || study.moves.slice(0, study.step).every((m, i) => m.lan === game.moves[base + i]?.lan)
+  const savedScore = matchesGame ? scores[base + (study?.step ?? 0)] : undefined
+  const variation = useVariationScore(game, settings.depth, savedScore ? undefined : study)
+  const score = savedScore ?? variation.score
   const state = { game, scores, index, grades, jump }
   const arrow = study && (isLine || study.hint) ? study.moves[study.step] : undefined
 
@@ -131,7 +136,7 @@ export function Review({ game, settings, saved, orientation: initial, paused, on
   return <main className="workspace">
     <Board game={game} index={base} orientation={orientation} settings={settings} last={last}
       quality={!study ? grades[index - 1]?.quality : undefined} arrow={arrow}
-      fen={fen} score={study?.step ? undefined : scores[base]} onMove={move} />
+      fen={fen} score={score} unavailable={variation.failed || (!score && !study?.step && failed)} onMove={move} />
 
     <section className="review" aria-label="Game review">
       <div className="overview">
@@ -145,6 +150,9 @@ export function Review({ game, settings, saved, orientation: initial, paused, on
       {!study ? <Feedback state={state} line={() => start('line')} retry={() => start('retry')} /> :
         <div className="feedback study">
           <div className="verdict"><h3>{isLine ? 'Best line' : study.mode === 'explore' ? 'Your variation' : study.step ? 'Correct!' : 'Find the best move'}</h3>
+            {score ? <ScoreChip score={score} /> : variation.failed ?
+              <button className="score-status" onClick={variation.retry}>Retry analysis</button> :
+              <span className="score-status" role="status">Analysing…</span>}
             <button className="close-study" aria-label="Close variation" onClick={() => jump(index)}><X size={18} /></button>
           </div>
           {study.mode === 'retry' ? <>

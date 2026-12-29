@@ -48,6 +48,10 @@ export function GameHeading({ game }: { game: Game }) {
   </div>
 }
 
+export function ScoreChip({ score }: { score: Score }) {
+  return <span className={'score-chip' + (score.cp < 0 ? ' negative' : '')}>{scoreText(score)}</span>
+}
+
 export function Feedback({ state, retry, line }: { state: Current; retry: () => void; line: () => void }) {
   const { index, game, grades, scores } = state
   const grade = grades[index - 1]
@@ -62,7 +66,7 @@ export function Feedback({ state, retry, line }: { state: Current; retry: () => 
   return <div className={'feedback ' + quality}>
     <div className="verdict"><Badge quality={quality} /><h3>{notation(move)}</h3>
       <strong>{quality}{['Great', 'Best', 'Good', 'Book'].includes(quality) && ' move'}</strong>
-      <span className={'score-chip' + (after.cp < 0 ? ' negative' : '')}>{scoreText(after)}</span>
+      <ScoreChip score={after} />
     </div>
     <p>{explain(game, index, grade, before, after)}</p>
     <div className="actions">
