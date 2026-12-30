@@ -133,6 +133,12 @@ test('phone review fits between the safe areas in portrait and landscape', async
         return { width: root.scrollWidth, height: root.scrollHeight, clipped: copy.scrollHeight - copy.clientHeight }
       })
       expect(layout).toEqual({ width, height, clipped: 0 })
+      const smallestTarget = await page.locator('.controls button, .actions button, .navbar button:visible')
+        .evaluateAll(buttons => Math.min(...buttons.map(button => {
+          const { width, height } = button.getBoundingClientRect()
+          return Math.min(width, height)
+        })))
+      expect(smallestTarget).toBeGreaterThanOrEqual(44)
       for (const selector of ['.navbar', '.board-area', '.actions', '.controls']) {
         const element = page.locator(selector)
         await expect(element).toBeInViewport({ ratio: 0.99 })

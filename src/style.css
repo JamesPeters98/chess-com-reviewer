@@ -294,7 +294,7 @@ form p:last-child { margin-bottom: 0; }
   nav [aria-current], nav span, .full { display: none; }
   nav button, .navbar .icon-button { width: 44px; height: 44px; }
   nav svg, .navbar .icon-button svg { width: 20px; }
-  .navbar .primary { padding: 0 13px; min-height: 35px; font-size: 13px; margin-left: 6px; gap: 5px; }
+  .navbar .primary { padding: 0 13px; min-height: 44px; border-block: 4px solid transparent; background-clip: padding-box; font-size: 13px; margin-left: 6px; gap: 5px; }
   .navbar .primary svg { width: 17px; }
   .workspace { display: flex; flex-direction: column; width: min(100%, 620px); flex: 1; min-height: 0; margin: 0 auto; gap: 0; container: workspace / size; }
   .board-column {
@@ -326,9 +326,9 @@ form p:last-child { margin-bottom: 0; }
   .move-count { color: var(--muted); text-align: center; font-size: 11px; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .phone-tabs button[aria-pressed=true]::after { left: 9%; right: 9%; }
   .phone-tabs button[aria-expanded] svg { width: 16px; }
-  .controls { flex: none; padding: 4px 9px; background: #191d20; }
+  .controls { flex: none; padding: 4px clamp(4px, 50% - 154px, 9px); background: #191d20; }
   .controls button { height: 44px; width: 44px; }
-  .controls .play { flex-shrink: 0; width: 40px; height: 40px; }
+  .controls .play { flex-shrink: 0; width: 44px; height: 44px; border: 2px solid transparent; background-clip: padding-box; }
   .controls button:first-child, .controls button:last-child { margin: 0; }
   .coach-panel, .coach-content { flex: 1; display: flex; flex-direction: column; min-height: 0; }
   .coach-panel { container: coaching / size; }
@@ -419,7 +419,6 @@ form p:last-child { margin-bottom: 0; }
   .phone-tabs button { font-size: 12.5px; }
   .phone-tabs svg { display: none; }
   .phone-tabs button[aria-expanded] svg { display: block; }
-  .controls { padding-inline: 4px; }
   .input-line { flex-wrap: wrap; }
 }
 @media (max-width: 900px) and (orientation: landscape), (max-height: 540px) and (max-width: 1024px) and (orientation: landscape) {

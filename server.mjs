@@ -54,7 +54,8 @@ async function handle(req, res) {
   const file = resolve('dist', '.' + (path === '/' ? '/index.html' : path))
   if (!file.startsWith(resolve('dist') + '/') || !['HEAD', 'GET'].includes(req.method)) return res.writeHead(404).end()
   const info = await stat(file).catch(() => null)
-  if (!info?.isFile()) return res.writeHead(404).end()
+  // A versioned asset can be briefly unavailable while a new build rolls out.
+  if (!info?.isFile()) return res.writeHead(404, { 'Cache-Control': 'no-store' }).end()
   res.writeHead(200, {
     'Content-Type': types[extname(file)] || 'application/octet-stream',
     'Content-Length': info.size,
